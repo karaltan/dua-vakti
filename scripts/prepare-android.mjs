@@ -37,12 +37,13 @@ const ADAPTIVE_ICON_XML = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_stat_vakit_dua" />
 </adaptive-icon>
 `;
 
 const LAUNCHER_BACKGROUND_XML = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1B4334</color>
+    <color name="ic_launcher_background">#183B2E</color>
 </resources>
 `;
 
@@ -88,13 +89,14 @@ function ensureNotificationIcon() {
   console.log('[prepare-android] Wrote monochrome notification icon ic_stat_vakit_dua.xml.');
 }
 
-function installLauncherIcons() {
+function installLauncherIconsAndSplash() {
   if (!fs.existsSync(androidDir)) return;
 
   const sourceIconsDir = path.join(projectRoot, 'resources', 'android-icons');
   if (!fs.existsSync(sourceIconsDir)) {
-    console.log('[prepare-android] resources/android-icons not found; skipping launcher icons.');
-    return;
+    throw new Error(
+      '[prepare-android] resources/android-icons directory is missing!'
+    );
   }
 
   const densities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'];
@@ -106,6 +108,19 @@ function installLauncherIcons() {
     if (!fs.existsSync(srcDensityDir)) continue;
 
     fs.mkdirSync(dstDensityDir, { recursive: true });
+
+    // Remove any competing .webp icons if present
+    for (const webpName of [
+      'ic_launcher.webp',
+      'ic_launcher_round.webp',
+      'ic_launcher_foreground.webp',
+    ]) {
+      const webpFile = path.join(dstDensityDir, webpName);
+      if (fs.existsSync(webpFile)) {
+        fs.unlinkSync(webpFile);
+      }
+    }
+
     for (const fileName of [
       'ic_launcher.png',
       'ic_launcher_round.png',
@@ -149,11 +164,41 @@ function installLauncherIcons() {
     }
   }
 
+  // Replace Capacitor default blue splash screens with Vakit Dua splash
+  const splashPortSrc = path.join(sourceIconsDir, 'splash.png');
+  const splashLandSrc = path.join(sourceIconsDir, 'splash-land.png');
+  let splashCount = 0;
+
+  if (fs.existsSync(splashPortSrc)) {
+    const defaultSplash = path.join(androidResDir, 'drawable', 'splash.png');
+    fs.mkdirSync(path.dirname(defaultSplash), { recursive: true });
+    fs.copyFileSync(splashPortSrc, defaultSplash);
+    splashCount += 1;
+
+    for (const density of densities) {
+      const portDir = path.join(androidResDir, `drawable-port-${density}`);
+      if (fs.existsSync(portDir)) {
+        fs.copyFileSync(splashPortSrc, path.join(portDir, 'splash.png'));
+        splashCount += 1;
+      }
+    }
+  }
+
+  if (fs.existsSync(splashLandSrc)) {
+    for (const density of densities) {
+      const landDir = path.join(androidResDir, `drawable-land-${density}`);
+      if (fs.existsSync(landDir)) {
+        fs.copyFileSync(splashLandSrc, path.join(landDir, 'splash.png'));
+        splashCount += 1;
+      }
+    }
+  }
+
   console.log(
-    `[prepare-android] Installed ${copiedCount} Android launcher icon files and adaptive icon XMLs.`
+    `[prepare-android] Installed ${copiedCount} Android launcher icons, adaptive XMLs, and ${splashCount} splash screens.`
   );
 }
 
 ensureAndroidManifestPermissions();
 ensureNotificationIcon();
-installLauncherIcons();
+installLauncherIconsAndSplash();

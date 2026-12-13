@@ -1,7 +1,7 @@
 import { Check, Clock, X } from 'lucide-react';
 import { IncomingNotificationPayload } from '../types';
 
-const APP_EMBLEM_SRC = '/src/assets/images/app_icon_emblem_1797195641031.jpg';
+const APP_EMBLEM_SRC = '/icon-192.png';
 
 interface NotificationBannerProps {
   notification: IncomingNotificationPayload | null;
