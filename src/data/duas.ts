@@ -1,4 +1,5 @@
 import { DuaTheme, QuranDua } from '../types';
+import { EXTRA_QURAN_DUAS } from './extraDuas';
 
 export const DUA_THEMES: DuaTheme[] = [
   'Huzur',
@@ -16,7 +17,7 @@ export const DUA_THEMES: DuaTheme[] = [
  * Kur'an-ı Kerim'de geçen duaların tamamı (islamveihsan.com/kuranda-gecen-dualar.html
  * listesindeki tüm sure duaları, Nazar Duası, Yolculuk Duaları ve Şifa Ayetleri dahil).
  */
-export const QURAN_DUAS: QuranDua[] = [
+const CORE_QURAN_DUAS: QuranDua[] = [
   {
     id: 'fatiha-1-7',
     surah: 'Fâtiha Suresi',
@@ -718,6 +719,8 @@ export const QURAN_DUAS: QuranDua[] = [
     shortSummary: 'Kötülüklerin örtülmesi ve güzel son duası.',
   },
 ];
+
+export const QURAN_DUAS: QuranDua[] = [...CORE_QURAN_DUAS, ...EXTRA_QURAN_DUAS];
 
 export function getDuaById(id: string): QuranDua | undefined {
   return QURAN_DUAS.find((dua) => dua.id === id);
