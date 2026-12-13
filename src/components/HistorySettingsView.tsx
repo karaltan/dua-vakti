@@ -12,7 +12,7 @@ import {
   SnoozedDua,
 } from '../types';
 
-const APP_EMBLEM_SRC = '/icon-192.png';
+const APP_EMBLEM_SRC = './icon-192.png';
 
 interface HistorySettingsViewProps {
   history: ReadLogEntry[];
@@ -376,18 +376,18 @@ export function HistorySettingsView({
           <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-[#F4F6F2] p-3.5 dark:bg-[#1A2622]">
             <div className="flex items-center gap-3">
               <img
-                src="/icon-192.png"
+                src="./icon-192.png"
                 alt="Kare uygulama ikonu"
                 className="h-12 w-12 rounded-2xl object-cover shadow-xs"
               />
               <img
-                src="/icon-192.png"
+                src="./icon-192.png"
                 alt="Yuvarlak uygulama ikonu"
                 className="h-12 w-12 rounded-full object-cover shadow-xs"
               />
             </div>
             <a
-              href="/icon-512.png"
+              href="./icon-512.png"
               download="vakit-dua-icon-512.png"
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F5C46] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#0B4A38] whitespace-nowrap dark:bg-[#289674] dark:text-[#08120E]"
             >

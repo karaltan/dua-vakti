@@ -20,7 +20,7 @@ import {
   SnoozedDua,
 } from '../types';
 
-const HERO_LIGHT_SRC = '/src/assets/images/dua_morning_light_1797195641512.jpg';
+const HERO_LIGHT_SRC = './src/assets/images/dua_morning_light_1797195641512.jpg';
 
 interface DuaViewProps {
   dua: QuranDua;

@@ -452,7 +452,7 @@ export default function App() {
             className="flex items-center gap-2.5 font-display text-xl font-semibold tracking-tight text-[#16201B] whitespace-nowrap shrink-0 dark:text-[#F1F5F2]"
           >
             <img
-              src="/icon-192.png"
+              src="./icon-192.png"
               alt="Vakit Dua ikonu"
               className="h-8 w-8 rounded-lg object-cover shadow-xs"
             />
@@ -502,7 +502,7 @@ export default function App() {
             className="flex items-center gap-2.5 font-display text-lg font-semibold tracking-tight text-[#16201B] whitespace-nowrap dark:text-[#F1F5F2]"
           >
             <img
-              src="/icon-192.png"
+              src="./icon-192.png"
               alt="Vakit Dua ikonu"
               className="h-7 w-7 rounded-lg object-cover shadow-xs"
             />
