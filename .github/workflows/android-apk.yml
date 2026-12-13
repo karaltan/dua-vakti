@@ -75,11 +75,10 @@ jobs:
       - name: Build web bundle
         run: npm run build
 
-      - name: Add Android platform if missing
+      - name: Generate fresh Android project
         run: |
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
+          rm -rf android
+          npx cap add android
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
@@ -95,23 +94,23 @@ jobs:
 
       - name: Verify APK alignment, signature, and metadata
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk VakitDua.apk
+          cp android/app/build/outputs/apk/release/app-release.apk VakitDua-Kurulum.apk
           ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name zipalign -type f 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$ZIPALIGN" ]; then
-            "$ZIPALIGN" -c -v 4 VakitDua.apk | tail -n 5
+            "$ZIPALIGN" -c -v 4 VakitDua-Kurulum.apk | tail -n 5
           fi
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose --print-certs VakitDua.apk
+            "$APKSIGNER" verify --verbose --print-certs VakitDua-Kurulum.apk
           fi
           AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$AAPT2" ]; then
-            "$AAPT2" dump badging VakitDua.apk | head -n 20
+            "$AAPT2" dump badging VakitDua-Kurulum.apk | head -n 20
           fi
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VakitDua-apk
-          path: VakitDua.apk
+          name: VakitDua-Kurulum-apk
+          path: VakitDua-Kurulum.apk
           retention-days: 30
