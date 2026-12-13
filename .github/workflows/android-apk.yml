@@ -38,6 +38,12 @@ jobs:
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           fi
 
+      - name: Restore consistent Android debug keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: vakit-dua-debug-keystore-v1
+
       - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then

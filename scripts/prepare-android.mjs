@@ -33,7 +33,14 @@ const NOTIFICATION_ICON_XML = `<?xml version="1.0" encoding="utf-8"?>
 </vector>
 `;
 
-const ADAPTIVE_ICON_XML = `<?xml version="1.0" encoding="utf-8"?>
+const ADAPTIVE_ICON_V26_XML = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
+`;
+
+const ADAPTIVE_ICON_V33_XML = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />
@@ -78,6 +85,24 @@ function ensureAndroidManifestPermissions() {
       '[prepare-android] All required notification permissions already present in AndroidManifest.xml.'
     );
   }
+}
+
+function bumpAppVersionCode() {
+  const appGradlePath = path.join(androidDir, 'app', 'build.gradle');
+  if (!fs.existsSync(appGradlePath)) return;
+
+  const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
+  const nextVersionCode = Number.isFinite(runNum) && runNum > 0 ? 10 + runNum : 2;
+  const nextVersionName = `1.0.${nextVersionCode}`;
+
+  let gradle = fs.readFileSync(appGradlePath, 'utf8');
+  gradle = gradle
+    .replace(/versionCode\s+\d+/, `versionCode ${nextVersionCode}`)
+    .replace(/versionName\s+"[^"]+"/, `versionName "${nextVersionName}"`);
+  fs.writeFileSync(appGradlePath, gradle, 'utf8');
+  console.log(
+    `[prepare-android] Set Android versionCode=${nextVersionCode}, versionName=${nextVersionName}.`
+  );
 }
 
 function ensureNotificationIcon() {
@@ -135,13 +160,31 @@ function installLauncherIconsAndSplash() {
     }
   }
 
-  // Write adaptive icon definitions so Android 8+ displays the custom Vakit Dua icon
-  const anyDpiDir = path.join(androidResDir, 'mipmap-anydpi-v26');
-  fs.mkdirSync(anyDpiDir, { recursive: true });
-  fs.writeFileSync(path.join(anyDpiDir, 'ic_launcher.xml'), ADAPTIVE_ICON_XML, 'utf8');
+  // Android 8-12 adaptive icon (strict v26 schema)
+  const anyDpiV26Dir = path.join(androidResDir, 'mipmap-anydpi-v26');
+  fs.mkdirSync(anyDpiV26Dir, { recursive: true });
   fs.writeFileSync(
-    path.join(anyDpiDir, 'ic_launcher_round.xml'),
-    ADAPTIVE_ICON_XML,
+    path.join(anyDpiV26Dir, 'ic_launcher.xml'),
+    ADAPTIVE_ICON_V26_XML,
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(anyDpiV26Dir, 'ic_launcher_round.xml'),
+    ADAPTIVE_ICON_V26_XML,
+    'utf8'
+  );
+
+  // Android 13+ adaptive icon with monochrome themed layer
+  const anyDpiV33Dir = path.join(androidResDir, 'mipmap-anydpi-v33');
+  fs.mkdirSync(anyDpiV33Dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(anyDpiV33Dir, 'ic_launcher.xml'),
+    ADAPTIVE_ICON_V33_XML,
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(anyDpiV33Dir, 'ic_launcher_round.xml'),
+    ADAPTIVE_ICON_V33_XML,
     'utf8'
   );
 
@@ -195,10 +238,11 @@ function installLauncherIconsAndSplash() {
   }
 
   console.log(
-    `[prepare-android] Installed ${copiedCount} Android launcher icons, adaptive XMLs, and ${splashCount} splash screens.`
+    `[prepare-android] Installed ${copiedCount} Android launcher icons, adaptive XMLs (v26+v33), and ${splashCount} splash screens.`
   );
 }
 
 ensureAndroidManifestPermissions();
+bumpAppVersionCode();
 ensureNotificationIcon();
 installLauncherIconsAndSplash();
