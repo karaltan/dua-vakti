@@ -1,0 +1,6 @@
+{
+  "name": "Vakit Dua",
+  "description": "Kur'an-ı Kerim'den rastgele duaları günün belirlenen saatlerinde veya 08:00-12:00 arası rastgele vakitlerde telefon bildirimiyle sunan, okudum ve ertele özellikli mobil dua uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
