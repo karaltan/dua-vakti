@@ -12,7 +12,7 @@ const manifestPath = path.join(
   'AndroidManifest.xml'
 );
 
-// Only standard, sideload-safe permissions required for reliable background local notifications
+// Standard, sideload-safe permissions for reliable background local notifications on Android 8-15
 const REQUIRED_PERMISSIONS = [
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.SCHEDULE_EXACT_ALARM',
@@ -40,14 +40,6 @@ const ADAPTIVE_ICON_V26_XML = `<?xml version="1.0" encoding="utf-8"?>
 </adaptive-icon>
 `;
 
-const ADAPTIVE_ICON_V33_XML = `<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_launcher_background" />
-    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_stat_vakit_dua" />
-</adaptive-icon>
-`;
-
 const LAUNCHER_BACKGROUND_XML = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#183B2E</color>
@@ -64,7 +56,7 @@ function ensureAndroidManifestPermissions() {
 
   let manifest = fs.readFileSync(manifestPath, 'utf8');
 
-  // Remove USE_EXACT_ALARM if previously injected (can trigger OEM sideload blocks)
+  // Ensure restricted Play-only USE_EXACT_ALARM is never present
   manifest = manifest.replace(
     /\s*<uses-permission\s+android:name="android\.permission\.USE_EXACT_ALARM"\s*\/>\s*/g,
     '\n'
@@ -93,8 +85,11 @@ function configureGradleForStableInstall() {
   const variablesPath = path.join(androidDir, 'variables.gradle');
   if (fs.existsSync(variablesPath)) {
     let vars = fs.readFileSync(variablesPath, 'utf8');
-    // Keep targetSdkVersion on stable Android 15 (API 35) for broad device compatibility
-    vars = vars.replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 35');
+    // Broad compatibility across Android 6-15 (including Samsung Android 13 / One UI 5)
+    vars = vars
+      .replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 23')
+      .replace(/compileSdkVersion\s*=\s*\d+/, 'compileSdkVersion = 35')
+      .replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 34');
     fs.writeFileSync(variablesPath, vars, 'utf8');
   }
 
@@ -107,11 +102,10 @@ function configureGradleForStableInstall() {
 
   let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
-  // Set explicit targetSdk 35 (AGP 9 DSL) and incrementing versionCode/versionName
-  if (!/targetSdk\b/.test(gradle)) {
+  if (!/targetSdk/.test(gradle)) {
     gradle = gradle.replace(
       /minSdkVersion\s+[^\n]+/,
-      (match) => `${match}\n        targetSdk = rootProject.ext.targetSdkVersion`
+      (match) => `${match}\n        targetSdkVersion rootProject.ext.targetSdkVersion`
     );
   }
 
@@ -119,7 +113,7 @@ function configureGradleForStableInstall() {
     .replace(/versionCode\s+\d+/, `versionCode ${nextVersionCode}`)
     .replace(/versionName\s+"[^"]+"/, `versionName "${nextVersionName}"`);
 
-  // Ensure release build keeps Capacitor bridge intact and signs with release keystore (v1+v2+v3)
+  // Standard AGP 8.7 signing block (v1 + v2) with minifyEnabled false for clean sideloading
   const signingBlock = `signingConfigs {
         release {
             if (System.getenv("KEYSTORE_PATH")) {
@@ -129,7 +123,6 @@ function configureGradleForStableInstall() {
                 keyPassword System.getenv("KEY_PASSWORD")
                 enableV1Signing = true
                 enableV2Signing = true
-                enableV3Signing = true
             }
         }
     }
@@ -142,7 +135,7 @@ function configureGradleForStableInstall() {
             } else {
                 signingConfig signingConfigs.debug
             }
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }`;
 
@@ -155,7 +148,7 @@ function configureGradleForStableInstall() {
 
   fs.writeFileSync(appGradlePath, gradle, 'utf8');
   console.log(
-    `[prepare-android] Configured targetSdk=35, versionCode=${nextVersionCode}, release signing (v1+v2).`
+    `[prepare-android] Configured minSdk=23, compileSdk=35, targetSdk=34, versionCode=${nextVersionCode}, signing=v1+v2.`
   );
 }
 
@@ -213,6 +206,7 @@ function installLauncherIconsAndSplash() {
     }
   }
 
+  // Use only standard mipmap-anydpi-v26 adaptive icon XML (broadest Android 8-15 / One UI compatibility)
   const anyDpiV26Dir = path.join(androidResDir, 'mipmap-anydpi-v26');
   fs.mkdirSync(anyDpiV26Dir, { recursive: true });
   fs.writeFileSync(
@@ -226,18 +220,11 @@ function installLauncherIconsAndSplash() {
     'utf8'
   );
 
+  // Remove v33 directory if present from an older sync
   const anyDpiV33Dir = path.join(androidResDir, 'mipmap-anydpi-v33');
-  fs.mkdirSync(anyDpiV33Dir, { recursive: true });
-  fs.writeFileSync(
-    path.join(anyDpiV33Dir, 'ic_launcher.xml'),
-    ADAPTIVE_ICON_V33_XML,
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(anyDpiV33Dir, 'ic_launcher_round.xml'),
-    ADAPTIVE_ICON_V33_XML,
-    'utf8'
-  );
+  if (fs.existsSync(anyDpiV33Dir)) {
+    fs.rmSync(anyDpiV33Dir, { recursive: true, force: true });
+  }
 
   const valuesDir = path.join(androidResDir, 'values');
   fs.mkdirSync(valuesDir, { recursive: true });
@@ -286,7 +273,7 @@ function installLauncherIconsAndSplash() {
   }
 
   console.log(
-    `[prepare-android] Installed ${copiedCount} Android launcher icons, adaptive XMLs (v26+v33), and ${splashCount} splash screens.`
+    `[prepare-android] Installed ${copiedCount} Android launcher icons, adaptive XMLs (v26), and ${splashCount} splash screens.`
   );
 }
 
