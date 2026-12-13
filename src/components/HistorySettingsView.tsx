@@ -419,7 +419,7 @@ export function HistorySettingsView({
               </strong>{' '}
               Projeyi GitHub deponuza gönderdiğinizde Actions sekmesinden{' '}
               <span className="font-medium text-[#16201B] dark:text-[#F1F5F2]">
-                VakitDua-debug.apk
+                VakitDua.apk
               </span>{' '}
               dosyasını indirip telefonunuza kurabilirsiniz.
             </li>

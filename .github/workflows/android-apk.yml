@@ -38,11 +38,31 @@ jobs:
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           fi
 
-      - name: Restore consistent Android debug keystore
+      - name: Restore consistent Android release keystore
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: vakit-dua-debug-keystore-v1
+          path: ~/.android/vakit-dua-release.jks
+          key: vakit-dua-release-keystore-v1
+
+      - name: Ensure Android release keystore exists
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/vakit-dua-release.jks ]; then
+            keytool -genkeypair -v \
+              -keystore ~/.android/vakit-dua-release.jks \
+              -storetype PKCS12 \
+              -alias vakitdua \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass vakitdua2026 \
+              -keypass vakitdua2026 \
+              -dname "CN=Vakit Dua, OU=Mobile, O=Vakit Dua, L=Istanbul, C=TR"
+          fi
+          echo "KEYSTORE_PATH=$HOME/.android/vakit-dua-release.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=vakitdua2026" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=vakitdua" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=vakitdua2026" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: |
@@ -64,21 +84,30 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Inject background notification permissions and icon
+      - name: Configure manifest, icons, splash, and signing
         run: node scripts/prepare-android.mjs
 
-      - name: Build Debug APK
+      - name: Build Signed Release APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Copy APK artifact
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk VakitDua-debug.apk
+      - name: Verify APK signature and metadata
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk VakitDua.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose VakitDua.apk
+          fi
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$AAPT2" ]; then
+            "$AAPT2" dump badging VakitDua.apk | head -n 15
+          fi
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VakitDua-debug-apk
-          path: VakitDua-debug.apk
+          name: VakitDua-apk
+          path: VakitDua.apk
           retention-days: 30

@@ -13,7 +13,7 @@ Kur'an-ı Kerim'den rastgele duaları günün belirlenen saatlerinde veya rastge
 
 1. Bu projeyi GitHub deponuza yükleyin (`main` veya `master` dalına push edin).
 2. GitHub reposunda **Actions** sekmesine girin ve **Build Android APK** iş akışının tamamlanmasını bekleyin (isterseniz `Run workflow` ile manuel de başlatabilirsiniz).
-3. İş akışı bittiğinde **Artifacts** bölümünden `VakitDua-debug-apk` dosyasını indirip Android telefonunuza kurun.
+3. İş akışı bittiğinde **Artifacts** bölümünden `VakitDua-apk` içindeki `VakitDua.apk` dosyasını indirip Android telefonunuza kurun. *(Telefonunuzda daha önce kurulu eski bir sürüm varsa, yeni imzalı APK'yı kurmadan önce eski sürümü bir kez kaldırın.)*
 
 ## Yerel Geliştirme
 

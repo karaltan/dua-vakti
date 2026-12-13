@@ -12,10 +12,10 @@ const manifestPath = path.join(
   'AndroidManifest.xml'
 );
 
+// Only standard, sideload-safe permissions required for reliable background local notifications
 const REQUIRED_PERMISSIONS = [
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.SCHEDULE_EXACT_ALARM',
-  'android.permission.USE_EXACT_ALARM',
   'android.permission.RECEIVE_BOOT_COMPLETED',
   'android.permission.WAKE_LOCK',
   'android.permission.VIBRATE',
@@ -63,6 +63,13 @@ function ensureAndroidManifestPermissions() {
   }
 
   let manifest = fs.readFileSync(manifestPath, 'utf8');
+
+  // Remove USE_EXACT_ALARM if previously injected (can trigger OEM sideload blocks)
+  manifest = manifest.replace(
+    /\s*<uses-permission\s+android:name="android\.permission\.USE_EXACT_ALARM"\s*\/>\s*/g,
+    '\n'
+  );
+
   const missingPermissions = REQUIRED_PERMISSIONS.filter(
     (perm) => !manifest.includes(`android:name="${perm}"`)
   );
@@ -76,18 +83,21 @@ function ensureAndroidManifestPermissions() {
       /<application\b/,
       `${permissionTags}\n\n    <application`
     );
-    fs.writeFileSync(manifestPath, manifest, 'utf8');
-    console.log(
-      `[prepare-android] Added ${missingPermissions.length} background notification permission(s) to AndroidManifest.xml.`
-    );
-  } else {
-    console.log(
-      '[prepare-android] All required notification permissions already present in AndroidManifest.xml.'
-    );
   }
+
+  fs.writeFileSync(manifestPath, manifest, 'utf8');
+  console.log('[prepare-android] Verified AndroidManifest.xml notification permissions.');
 }
 
-function bumpAppVersionCode() {
+function configureGradleForStableInstall() {
+  const variablesPath = path.join(androidDir, 'variables.gradle');
+  if (fs.existsSync(variablesPath)) {
+    let vars = fs.readFileSync(variablesPath, 'utf8');
+    // Keep targetSdkVersion on stable Android 15 (API 35) for broad device compatibility
+    vars = vars.replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 35');
+    fs.writeFileSync(variablesPath, vars, 'utf8');
+  }
+
   const appGradlePath = path.join(androidDir, 'app', 'build.gradle');
   if (!fs.existsSync(appGradlePath)) return;
 
@@ -96,12 +106,56 @@ function bumpAppVersionCode() {
   const nextVersionName = `1.0.${nextVersionCode}`;
 
   let gradle = fs.readFileSync(appGradlePath, 'utf8');
+
+  // Set explicit targetSdk 35 (AGP 9 DSL) and incrementing versionCode/versionName
+  if (!/targetSdk\b/.test(gradle)) {
+    gradle = gradle.replace(
+      /minSdkVersion\s+[^\n]+/,
+      (match) => `${match}\n        targetSdk = rootProject.ext.targetSdkVersion`
+    );
+  }
+
   gradle = gradle
     .replace(/versionCode\s+\d+/, `versionCode ${nextVersionCode}`)
     .replace(/versionName\s+"[^"]+"/, `versionName "${nextVersionName}"`);
+
+  // Ensure release build keeps Capacitor bridge intact and signs with release keystore (v1+v2+v3)
+  const signingBlock = `signingConfigs {
+        release {
+            if (System.getenv("KEYSTORE_PATH")) {
+                storeFile file(System.getenv("KEYSTORE_PATH"))
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (System.getenv("KEYSTORE_PATH")) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }`;
+
+  if (!gradle.includes('signingConfigs {')) {
+    gradle = gradle.replace(
+      /buildTypes\s*\{[\s\S]*?\n\s*\}\s*\n\}/,
+      `${signingBlock}\n}`
+    );
+  }
+
   fs.writeFileSync(appGradlePath, gradle, 'utf8');
   console.log(
-    `[prepare-android] Set Android versionCode=${nextVersionCode}, versionName=${nextVersionName}.`
+    `[prepare-android] Configured targetSdk=35, versionCode=${nextVersionCode}, release signing (v1+v2).`
   );
 }
 
@@ -134,7 +188,6 @@ function installLauncherIconsAndSplash() {
 
     fs.mkdirSync(dstDensityDir, { recursive: true });
 
-    // Remove any competing .webp icons if present
     for (const webpName of [
       'ic_launcher.webp',
       'ic_launcher_round.webp',
@@ -160,7 +213,6 @@ function installLauncherIconsAndSplash() {
     }
   }
 
-  // Android 8-12 adaptive icon (strict v26 schema)
   const anyDpiV26Dir = path.join(androidResDir, 'mipmap-anydpi-v26');
   fs.mkdirSync(anyDpiV26Dir, { recursive: true });
   fs.writeFileSync(
@@ -174,7 +226,6 @@ function installLauncherIconsAndSplash() {
     'utf8'
   );
 
-  // Android 13+ adaptive icon with monochrome themed layer
   const anyDpiV33Dir = path.join(androidResDir, 'mipmap-anydpi-v33');
   fs.mkdirSync(anyDpiV33Dir, { recursive: true });
   fs.writeFileSync(
@@ -188,7 +239,6 @@ function installLauncherIconsAndSplash() {
     'utf8'
   );
 
-  // Ensure matching emerald adaptive icon background color
   const valuesDir = path.join(androidResDir, 'values');
   fs.mkdirSync(valuesDir, { recursive: true });
   fs.writeFileSync(
@@ -197,7 +247,6 @@ function installLauncherIconsAndSplash() {
     'utf8'
   );
 
-  // Remove default Capacitor template vector drawables if present to prevent resource conflicts
   for (const obsoletePath of [
     path.join(androidResDir, 'drawable-v24', 'ic_launcher_foreground.xml'),
     path.join(androidResDir, 'drawable', 'ic_launcher_background.xml'),
@@ -207,7 +256,6 @@ function installLauncherIconsAndSplash() {
     }
   }
 
-  // Replace Capacitor default blue splash screens with Vakit Dua splash
   const splashPortSrc = path.join(sourceIconsDir, 'splash.png');
   const splashLandSrc = path.join(sourceIconsDir, 'splash-land.png');
   let splashCount = 0;
@@ -243,6 +291,6 @@ function installLauncherIconsAndSplash() {
 }
 
 ensureAndroidManifestPermissions();
-bumpAppVersionCode();
+configureGradleForStableInstall();
 ensureNotificationIcon();
 installLauncherIconsAndSplash();
