@@ -96,11 +96,29 @@ function configureGradleForStableInstall() {
   const appGradlePath = path.join(androidDir, 'app', 'build.gradle');
   if (!fs.existsSync(appGradlePath)) return;
 
+  const capConfigPath = path.join(projectRoot, 'capacitor.config.json');
+  let expectedAppId = 'tr.vakitdua.kuran200';
+  if (fs.existsSync(capConfigPath)) {
+    try {
+      const capCfg = JSON.parse(fs.readFileSync(capConfigPath, 'utf8'));
+      if (capCfg && typeof capCfg.appId === 'string' && capCfg.appId.trim()) {
+        expectedAppId = capCfg.appId.trim();
+      }
+    } catch {
+      // keep default
+    }
+  }
+
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
   const nextVersionCode = Number.isFinite(runNum) && runNum > 0 ? 10 + runNum : 2;
   const nextVersionName = `1.0.${nextVersionCode}`;
 
   let gradle = fs.readFileSync(appGradlePath, 'utf8');
+
+  // Force applicationId and namespace to match capacitor.config.json
+  gradle = gradle
+    .replace(/applicationId\s+"[^"]+"/, `applicationId "${expectedAppId}"`)
+    .replace(/namespace\s+"[^"]+"/, `namespace "${expectedAppId}"`);
 
   if (!/targetSdk/.test(gradle)) {
     gradle = gradle.replace(
@@ -113,7 +131,7 @@ function configureGradleForStableInstall() {
     .replace(/versionCode\s+\d+/, `versionCode ${nextVersionCode}`)
     .replace(/versionName\s+"[^"]+"/, `versionName "${nextVersionName}"`);
 
-  // Standard AGP 8.7 signing block (v1 + v2) with minifyEnabled false for clean sideloading
+  // Clean Groovy DSL signing block (AGP 8.7 natively applies v1 + v2 signing by default)
   const signingBlock = `signingConfigs {
         release {
             if (System.getenv("KEYSTORE_PATH")) {
@@ -121,8 +139,8 @@ function configureGradleForStableInstall() {
                 storePassword System.getenv("KEYSTORE_PASSWORD")
                 keyAlias System.getenv("KEY_ALIAS")
                 keyPassword System.getenv("KEY_PASSWORD")
-                enableV1Signing = true
-                enableV2Signing = true
+                v1SigningEnabled true
+                v2SigningEnabled true
             }
         }
     }
@@ -148,7 +166,7 @@ function configureGradleForStableInstall() {
 
   fs.writeFileSync(appGradlePath, gradle, 'utf8');
   console.log(
-    `[prepare-android] Configured minSdk=23, compileSdk=35, targetSdk=34, versionCode=${nextVersionCode}, signing=v1+v2.`
+    `[prepare-android] Configured appId=${expectedAppId}, minSdk=23, compileSdk=35, targetSdk=34, versionCode=${nextVersionCode}, signing=v1+v2.`
   );
 }
 
